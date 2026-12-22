@@ -1,5 +1,5 @@
 // Reklam: kapalı (Ads), web (AdSense H5) ve Android (AdMob) aynı arayüzle
-const AD = { client: 'ca-pub-8397537204121017', rewarded: '', interstitial: '', gapMs: 90000, minRuns: 3 };
+const AD = { client: 'ca-pub-8397537204121017', rewarded: 'ca-app-pub-8397537204121017/5198663693', interstitial: 'ca-app-pub-8397537204121017/4101204446', gapMs: 90000, minRuns: 3 };
 class Ads {
   constructor(sound) { this.sound = sound; this.last = Date.now(); this.runs = 0; }
   async rewarded() { return 'none'; } // 'ok' izlendi · 'no' yarıda bırakıldı · 'none' reklam yok
