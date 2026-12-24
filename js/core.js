@@ -1,6 +1,6 @@
 // Oyun kuralları: çizimden bağımsız, tek başına adımlanabilir (test botu da bunu kullanır)
 const W = 720, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), hash = n => { const s = Math.sin(n * 127.1) * 43758.5453; return s - Math.floor(s); };
-const HX = 190, DEPTH = 700, R = 36, WORD = 'VUYYO', ZONE = 9000; // yoyonun ekrandaki x'i · ipin en uzun hâli · yoyo yarıçapı · yazılacak kelime · bir diyarın boyu
+const HX = 190, DEPTH = 700, R = 36, WORD = 'VUYYO', ZONE = 9000, LONG = 85000, KNOT = 0.25; // yoyonun ekrandaki x'i · ipin en uzun hâli · yoyo yarıçapı · yazılacak kelime · bir diyarın boyu · zorluğun doruğa çıktığı yol · çarpınca giden güç
 
 class Thing { // yol üstündeki her şey: d = dünya x'i, y = telden aşağı derinlik
   constructor(kind, d, y, r) { Object.assign(this, { kind, d, y, r, t: Math.random() * 9 }); }
@@ -15,11 +15,11 @@ class Bee extends Thing { // yalnız yoyoya çarpar, ipe dokunmaz
 class Scissors extends Thing { // altına inen ipi keser: yalnız üstünden geçilir
   constructor(d, y, hard) { super('scissors', d, y, 40); this.y0 = y; this.amp = 50 * hard; }
   step(dt) { super.step(dt); this.y = this.y0 + this.amp * Math.sin(this.t * 1.6); }
-  hit(p) { return Math.abs(this.d - p.pos) < 30 && p.len + p.r * 0.7 > this.y - 12; }
+  hit(p) { return Math.abs(this.d - p.pos) < 30 && p.len + p.r * 0.5 > this.y - 12; }
 }
 class Block extends Thing { // yerden yükselen sandıklar (up) ya da telden sarkan çamaşır
   constructor(kind, d, w, h) { super(kind, d, kind === 'crate' ? DEPTH + R - h : 0, 0); this.w = w; this.h = h; this.look = Math.floor(Math.random() * 4); }
-  hit(p) { return Math.abs(this.d - p.pos) < this.w / 2 + p.r * 0.6 && (this.kind === 'crate' ? p.len + p.r * 0.8 > this.y : p.len - p.r * 0.8 < this.h - 40); }
+  hit(p) { return Math.abs(this.d - p.pos) < this.w / 2 + p.r * 0.6 && (this.kind === 'crate' ? p.len + p.r * 0.8 > this.y : p.len - p.r * 0.8 < this.h - 55); }
 }
 
 class Run { // bir tur
@@ -27,8 +27,8 @@ class Run { // bir tur
     this.emit = emit || (() => {}); Object.assign(this, { t: 0, pos: 0, len: 0, v: 0, hold: false, spin: 1, cap: 1, things: [], next: 1000, letterAt: 2600, spoolAt: 7000, letters: [0, 0, 0, 0, 0], got: 0, combo: 0, chain: 0, fever: 0, safe: 0, dogT: 0, dog: 0, lates: 0, near: 0, fevers: 0, home: 0, dead: false, revived: false, zone: 0 }); this.fill();
   }
   get r() { return this.fever > 0 ? R * 1.35 : R; }
-  get hard() { return clamp(this.pos / 60000, 0, 1); }
-  get speed() { return this.fever > 0 ? 760 : 300 + 210 * Math.sqrt(this.hard); }
+  get hard() { return clamp(this.pos / LONG, 0, 1); }
+  get speed() { return this.fever > 0 ? 760 : 280 + 210 * Math.sqrt(this.hard); }
   get metres() { return Math.floor(this.pos / 100); }
   get mult() { return 1 + Math.min(4, Math.floor(this.combo / 12)); }
   get tired() { return clamp(1 - this.spin / 0.38, 0, 1); }
@@ -37,7 +37,7 @@ class Run { // bir tur
   fill() { // ekranın sağına yeni bölümler dizer
     const r = Math.random;
     while (this.next < this.pos + 1500) {
-      const d = this.next, h = clamp(d / 60000, 0, 1), pace = 300 + 210 * Math.sqrt(h), kinds = d < 2600 ? 2 : d < 5200 ? 4 : d < 9000 ? 6 : 7; let k = Math.floor(r() * kinds), wide = 0; if (k === this.lastK) k = Math.floor(r() * kinds); this.lastK = k;
+      const d = this.next, h = clamp(d / LONG, 0, 1), pace = 280 + 210 * Math.sqrt(h), kinds = d < 2600 ? 2 : d < 5200 ? 4 : d < 9000 ? 6 : 7; let k = Math.floor(r() * kinds), wide = 0; if (k === this.lastK) k = Math.floor(r() * kinds); this.lastK = k;
       if (k === 0) { const n = 7 + Math.floor(r() * 5); this.arc(d, n, 40, 260 + r() * 430); wide = n * 52; }
       else if (k === 1) { const w = 90 + 40 * Math.floor(r() * 2), hh = 150 + r() * (130 + 170 * h); this.things.push(new Block('crate', d + 60, w, hh)); for (let i = -2; i <= 2; i++) this.corn(d + 60 + i * 52, DEPTH - hh - 80 - (4 - i * i) * 12); wide = 160; }
       else if (k === 2) { const y = 60 + r() * 560; this.things.push(new Bee(d + 60, y, h)); if (r() < 0.3 + 0.5 * h) this.things.push(new Bee(d + 190, (y + 330) % 640, h)); this.arc(d - 60, 6, y < 330 ? 640 : 90, y < 330 ? 560 : 150); wide = 240; }
@@ -60,7 +60,7 @@ class Run { // bir tur
     if (this.len <= 0) { // ele döndü: dönüş gücü tazelenir
       if (this.home < 0) { const late = this.spin < 0.3 && !f; if (late) { this.lates++; this.got += 10; } this.emit('catch', { late }); }
       this.len = 0; this.v = Math.max(0, this.v); this.home = 0.12; this.spin = this.cap;
-    } else { if (this.len > 160) this.home = -1; if (!f) this.spin -= (0.14 + 0.05 * this.hard) * (floor ? 1.7 : 1) * dt; else this.spin = this.cap; }
+    } else { if (this.len > 160) this.home = -1; if (!f) this.spin -= (0.12 + 0.05 * this.hard) * (floor ? 1.7 : 1) * dt; else this.spin = this.cap; }
     if (floor && (this.dogT += dt) > 0.16) { this.dogT = 0; this.dog += this.speed * 0.16 / 100; this.got += this.mult; this.emit('dog'); }
     if (this.spin <= 0) return this.die('tired');
     const z = Math.floor(this.pos / ZONE); if (z > this.zone) { this.zone = z; this.got += 10; this.emit('zone', { n: z }); }
@@ -77,7 +77,7 @@ class Run { // bir tur
     if (f) { o.gone = true; this.got += 8; return this.emit('smash', o); }
     if (this.safe > 0) return;
     if (o.kind === 'scissors') return this.die('scissors', o);
-    this.cap -= 0.34; this.spin = Math.min(this.spin, this.cap); this.safe = 1.4; this.combo = 0; if (this.cap < 0.1) return this.die(o.kind, o); this.emit('hurt', o); // ip düğümlenir, en yüksek güç azalır
+    this.cap -= KNOT; this.spin = Math.min(this.spin, this.cap); this.safe = 1.7; this.combo = 0; if (this.cap < 0.2) return this.die(o.kind, o); this.emit('hurt', o); // ip düğümlenir, en yüksek güç azalır
   }
   die(why, o) { this.dead = true; this.why = why; this.emit('dead', { why, o }); }
   revive() { Object.assign(this, { dead: false, revived: true, cap: 1, spin: 1, len: 0, v: 0, safe: 2.4 }); this.things.forEach(o => { if (o.d - this.pos < 620 && !['corn', 'cob', 'letter', 'spool'].includes(o.kind)) o.gone = true; }); }
